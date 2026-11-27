@@ -1,8 +1,8 @@
 """
-Finance Manager — FastAPI + SQLite local bookkeeping backend.
+记账日历 — FastAPI + SQLite local bookkeeping backend.
 
 Run:
-    cd "E:\\Softs\\finance manager"
+    pip install -r requirements.txt
     python -m uvicorn main:app --reload --port 8000
 
 OpenAPI docs: http://localhost:8000/docs

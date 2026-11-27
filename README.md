@@ -1,6 +1,6 @@
-﻿# 📒 记账日历
+# 📒 记账日历
 
-本地记账日历系统 — FastAPI + SQLite + 原生 HTML 单文件前端。
+本地记账日历系统 — FastAPI + SQLite + 原生 HTML 单文件前端。数据全部存在本机，不联网、不上传，可打包成免安装的单文件 exe。
 
 ## 功能一览
 
@@ -8,39 +8,69 @@
 |------|------|
 | 📅 月历视图 | 按日展示收支，130px 大格子，周末标红，今天高亮 |
 | ➕ 记账 | 支出/收入切换，支持分类、项目、备注，支持复制粘贴带逗号的金额 |
+| 🗣️ 自然语言记账 | 输入「昨天打车 23 块」，交给本地 Ollama 解析成结构化记录；Ollama 不可用时退回正则解析 |
 | 📊 统计 | 按月汇总（收入/支出/结余），右上角实时显示 |
 | 🔔 还款提醒 | 设置每月固定还款，支持起止月份、金额、总欠款、颜色标记 |
 | 🏦 本月待还款 | 日历下方卡片展示当月所有待还，可逐条勾选完成 |
 | 💰 总待还统计 | 右上角显示所有未完成还款的累计金额（有总欠款按总欠款算，无则按月供×剩余月数） |
-| 💾 备份恢复 | 启动时自动备份（仅数据有变化时），支持手动备份和一键恢复 |
+| 💾 备份恢复 | 启动时自动备份（仅数据有变化时，最多保留 30 份），支持手动备份和一键恢复 |
 | 🌙 深色模式 | 一键切换深色/浅色主题，偏好记忆在 localStorage |
 | 📱 响应式 | 700px 以下自动适配移动端布局 |
 | 🔑 键盘快捷键 | Esc 关闭弹窗/面板，← → 切换月份 |
 
-## 快速启动
+## 快速启动（开发模式）
+
+需要 Python 3.12。
 
 ```bash
-cd "项目目录"
 pip install -r requirements.txt
 python -m uvicorn main:app --reload --port 8000
 ```
 
-浏览器访问 http://localhost:8000
+浏览器访问 http://localhost:8000 ，接口文档在 http://localhost:8000/docs 。
+
+## 桌面版（免安装）
+
+```bat
+run_desktop_dev.bat    :: 建 .venv + 装依赖 + 用 pywebview 打开原生窗口
+build_onefile.bat      :: 打包成 dist\FinanceCalendar.exe
+```
+
+打包产物复制到任意 Windows 电脑即可运行，详见 [README_ONECLICK.md](README_ONECLICK.md)。目标机器需要 Microsoft Edge WebView2 Runtime（Win10/Win11 通常已预装）。
+
+## 数据存放位置
+
+数据库与备份都在用户目录，升级/替换 exe 不会覆盖：
+
+```
+%APPDATA%\FinanceCalendar\
+├── finance.db      # SQLite 数据库（WAL 模式）
+└── backups\        # 自动/手动备份
+```
+
+## 自然语言记账（可选）
+
+`parser.py` 走本机 [Ollama](https://ollama.com/) 的 `/api/generate`，默认模型 `qwen2.5:7b`：
+
+```bash
+ollama pull qwen2.5:7b
+```
+
+装了别的模型就改 `parser.py` 里的 `DEFAULT_MODEL`。Ollama 没跑或返回不可解析时自动退回正则规则解析（金额、日期、分类关键词），功能不会中断。
 
 ## 项目结构
 
 ```
 ├── main.py              # FastAPI 主应用（路由 + 前端托管）
-├── database.py          # SQLite 初始化、迁移、备份
+├── database.py          # SQLite 初始化、迁移、启动自动备份
 ├── schemas.py           # Pydantic 请求/响应模型
 ├── parser.py            # 自然语言解析（Ollama + 正则 fallback）
 ├── index.html           # 前端（月历 + 深色模式，单文件）
+├── launcher.py          # 桌面版启动入口（起 FastAPI + pywebview 窗口）
+├── run_desktop_dev.bat  # 桌面版开发启动
+├── build_onefile.bat    # PyInstaller 单文件打包
 ├── requirements.txt     # Python 依赖
-├── launcher.py          # 桌面版启动入口
-├── build_onefile.bat    # 打包脚本
-├── run_desktop_dev.bat  # 桌面版开发调试启动
-├── open_data_folder.bat # 打开数据目录
-└── FinanceCalendar.spec # PyInstaller 配置
+└── README_ONECLICK.md   # 桌面版打包说明
 ```
 
 ## API 接口
@@ -54,6 +84,13 @@ python -m uvicorn main:app --reload --port 8000
 | GET | `/transactions/{id}` | 查看单笔 |
 | PUT | `/transactions/{id}` | 编辑 |
 | DELETE | `/transactions/{id}` | 删除 |
+
+### 自然语言解析
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/parse` | 句子 → 结构化记录（不入库） |
+| POST | `/parse/confirm` | 确认后写入 |
 
 ### 还款提醒
 
@@ -99,6 +136,7 @@ python -m uvicorn main:app --reload --port 8000
 |------|------|------|
 | GET | `/` | 前端页面 |
 | GET | `/health` | 健康检查 |
+| GET | `/open-data-dir` | 打开数据目录（桌面版用） |
 
 ## 默认分类
 
@@ -112,4 +150,10 @@ python -m uvicorn main:app --reload --port 8000
 
 - **后端：** Python + FastAPI + SQLite + Uvicorn
 - **前端：** 原生 HTML/CSS/JS 单文件，Apple 风格设计
+- **桌面壳：** pywebview（不用 Electron）
+- **打包：** PyInstaller `--onefile --windowed`
 - **数据：** SQLite WAL 模式，启动时自动备份
+
+## 许可
+
+[MIT](LICENSE)
